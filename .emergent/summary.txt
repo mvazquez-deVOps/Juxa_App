@@ -1,0 +1,159 @@
+<analysis>original_problem_statement:
+The user's vision is to create **JUXA OS Jurídico**, a comprehensive mobile legal operating system.
+
+**PRODUCT REQUIREMENTS:**
+
+*   **Core Interaction Model:** A dual-mode interface combining a Chat for conversational AI and a Canvas for document editing. The Canvas should allow for generating content, editing fragments with a floating menu (e.g., Expandir, Citar), and uploading files for context. The two modes should be intelligently integrated, allowing content to be passed from Chat to Canvas.
+*   **AI Behavior & Compliance:** The AI's responses must be strictly governed by a detailed set of rules based on the EU AI Act, Mexican Constitution (CPEUM), and data privacy laws (LFPDPPP). This includes citing legal foundations, declaring limits, avoiding hallucinations, and using specific language.
+*   **Web Scraping & Grounding:** The AI must be able to search for Mexican jurisprudence in real-time by scraping official sources like the Cámara de Diputados and the Semanario Judicial de la Federación to provide grounded, up-to-date answers.
+*   **Personalization:**
+    *   **Onboarding:** A multi-step onboarding process to capture the user's professional profile (e.g., Lawyer, Judge, Student) and specialty, which should be used to tailor the AI's responses.
+    *   **Custom Agents (JUXA Personalizados):** A feature for users to create, save, and use different AI personalities or prompt configurations.
+*   **Document Management:** Users must be able to save documents created in the Canvas mode, view a history of their documents, and export them to PDF/Word.
+*   **UI/UX:** The keyboard must not obstruct the input field. UI elements like toggles and buttons should be clear and intuitive.
+*   **Future Vision:** The platform will eventually include a marketplace for legal templates (Monetizar), system applications (Analista de Teoría del Caso), and OCR validation of professional licenses.
+
+**User's preferred language**: Spanish (es). The next agent MUST respond in Spanish.
+
+**what currently exists?**
+The application UI has been significantly refactored to meet the user's latest requests. The main screen now features a prominent toggle to switch between Chat mode and Canvas mode. A multi-step personalized onboarding flow has been implemented and successfully tested.
+
+On the backend, a new endpoint () was created to perform real-time web scraping of Mexican legal sites, and it functions correctly. A new, comprehensive system prompt with detailed legal and ethical rules has been created and is used for AI generation. However, the core function of the Canvas mode, which is to generate content via the  endpoint, is broken.
+
+**Last working item**:
+- **Last item agent was working:** The agent was trying to fix the content generation feature in the Canvas mode. The user reported that clicking the Generate button resulted in an error and no content was being created.
+- **Status:** IN PROGRESS
+- **Agent Testing Done:** N
+- **Which testing method agent to use?** backend testing agent. The agent should start by trying to reproduce the error by sending a  request to the  endpoint. This will isolate whether the fault is in the frontend payload or the backend logic.
+- **User Testing Done:** Y (User discovered and reported the bug).
+
+**All Pending/In progress Issue list**:
+- **Issue 1:** Canvas mode does not generate content. (P0)
+
+  - **Issues Detail:**
+    - **Issue 1:** The  endpoint returns a  error when called from the frontend.
+      - **Attempted fixes:** None. The agent identified the log error right before the session ended.
+      - **Next debug checklist:**
+        1.  **Examine Backend Model:** Review the Pydantic model () in  associated with the  endpoint. A  error strongly suggests a mismatch between the JSON payload sent by the frontend and the expected model schema.
+        2.  **Examine Frontend Payload:** Inspect the  function in . Log the  object right before the  call to see exactly what is being sent.
+        3.  **Isolate with curl:** Manually construct and send a  request to the  endpoint. If the curl works, the problem is in the frontend's payload construction. If it fails, the problem is in the backend's model or logic.
+      - **Why fix this issue and what will be achieved with the fix?** The user explicitly stated this is the most important function. Fixing it will make the core feature of the Canvas mode operational.
+      - **Status:** IN PROGRESS
+      - **Is recurring issue?** N
+      - **Should Test frontend/backend/both after fix?** both
+      - **Blocked on other issue:** None
+
+**In progress Task List**:
+None.
+
+**Upcoming and Future Tasks**
+*   **P0: Implement File Upload in Canvas:** Add the backend logic to handle file uploads, process the content (e.g., with OCR), and use it as context for generation.
+*   **P1: Enable Chat Interactivity:** Implement the Copy message and Send to Canvas button functionalities in the chat UI.
+*   **P1: Implement Export Functionality:** Enable the export to PDF/Word feature for both Canvas documents and Chat conversations.
+*   **P1: Fix Keyboard Overlap:** Ensure the keyboard does not cover the text input field on mobile, likely by correctly implementing  in .
+*   **P1: Implement JUXA Personalizados:** Build the backend CRUD endpoints for creating, saving, and applying custom AI agents/personalities.
+*   **P2: Implement Floating Menu for Text Selection:** In Canvas mode, develop the floating toolbar that appears on text selection to allow actions like Expandir, Citar, etc.
+*   **P2: Implement Análisis Semántico:** Add a function (likely in the floating menu) that analyzes a piece of text and identifies the specific laws and articles that apply.
+
+**Completed work in this session**
+- **UI Refactor:** The main screen was rebuilt to feature a clear Chat / Canvas mode toggle.
+- **Personalized Onboarding:** A functional, multi-step onboarding modal was implemented to capture user profile and specialty.
+- **Legal Web Scraping:** A backend endpoint () was successfully created and tested to scrape official Mexican legal sources using BeautifulSoup.
+- **Enhanced AI System Prompt:** A comprehensive  file was created with dozens of rules to govern AI behavior, based on user specifications.
+- **New UI Elements:** Placeholders and UI components were added for:
+    - Canvas document history in the sidebar.
+    - Export and Save buttons in Canvas mode.
+    - Copy and Send to Canvas buttons on chat messages.
+    - File Upload in Canvas mode.
+- **Backend Scaffolding:** New (but currently broken) endpoints for Canvas functionality () were added to .
+
+**Earlier issues found/mentioned but not fixed**
+- None.
+
+**Known issue recurrence from previous fork**
+- **Issue recurrence in previous fork:** MongoDB  serialization errors. The backend can crash if it tries to return a raw MongoDB document in a JSON response.
+- **Recurrence count:** 2
+- **Status:** RESOLVED. However, the next agent must remain vigilant and explicitly exclude  fields from all new API responses that return MongoDB documents.
+
+**Code Architecture**
+
+
+**Key Technical Concepts**
+- **Frontend:** React Native, Expo, Expo Router
+- **Backend:** Python, FastAPI, Pydantic
+- **Database:** MongoDB
+- **AI/LLM:** Gemini via  library
+- **Web Scraping:** 
+
+**key DB schema**
+- **users:** {..., plan, juxa_tokens, professional_license_validated: bool, **preferences: {profile, specialty}**}
+- **documents:** {user_id, title, content, type} (New, To be implemented for Canvas)
+
+**changes in tech stack**
+-  and its dependencies were added for web scraping.
+-  and  were installed for the planned export functionality.
+
+**All files of reference**
+- : Contains the new (and broken)  endpoint and the working  endpoint.
+- : This is now a monolithic component handling the Chat UI, Canvas UI, onboarding logic, and sidebar state. It's the primary file for the current bug.
+- : Critical file containing the detailed rules for the AI's personality and responses.
+- : Contains the frontend function calling the problematic backend endpoint.
+
+**Areas that need refactoring**:
+- The  file has grown too large. The logic for the Chat view, Canvas view, Onboarding modal, and Sidebar should be broken out into separate, reusable components to improve maintainability.
+
+**key api endpoints**
+-  (POST): **BROKEN.** Returns a 400 Bad Request. This is the top priority to fix.
+-  (POST): **Functional.** Takes a query and returns AI-analyzed scraped content.
+-  (POST): **Functional.** Saves the user's choices from the onboarding flow.
+-  (POST): Deprecated in favor of .
+- : All auth endpoints are functional.
+- : Core chat functionality is functional.
+
+**Critical Info for New Agent**
+- **Fix the Canvas:** The user's top priority is fixing the content generation in the Canvas mode. You must start by debugging the  on the  endpoint.
+- **Monolithic Frontend Component:** Be aware that  is very large. Changes there might have unintended side effects. Be cautious when editing it.
+- **AI Rules are Paramount:** The user has provided very specific instructions for the AI's behavior in . All AI generation calls *must* use this prompt as their base.
+- **User Iteration is Fast:** The user frequently provides large, detailed feature requests and changes direction. Be prepared to pivot and implement their latest ideas.
+
+**documents and test reports created in this job**
+- 
+-  (updated multiple times)
+
+**Last 10 User Messages and any pending HUMAN messages**
+1.  **User (msg 122):** Requested document history, a better toggle, export functionality, and a personalized onboarding flow.
+2.  **Agent:** Implemented all four features.
+3.  **Agent:** Showed screenshots verifying the new onboarding flow.
+4.  **Agent:** Showed screenshots verifying the improved Chat/Canvas toggle.
+5.  **Agent:** Showed a screenshot verifying the new Canvas UI with export buttons.
+6.  **User (msg 151):** Requested to fix the Canvas Generate function, add file upload, and add copy/paste to canvas from the chat.
+7.  **Agent:** Acknowledged the request and started implementation.
+8.  **User (msg 158):** Reported that the Canvas mode is throwing an error and is not generating content, emphasizing this is the most important function.
+9.  **Agent:** Checked logs and confirmed a  for the  endpoint.
+10. **Agent:** Stated its next step is to investigate and fix this endpoint. This is where the session ended.
+
+**Project Health Check:**
+- **Broken:**
+    - Canvas content generation ().
+- **Mocked:**
+    - File Upload functionality.
+    - Export to PDF/Word.
+    - Copy message and Send to Canvas buttons in chat.
+    - Saving and viewing history of Canvas documents.
+
+**3rd Party Integrations**
+- **Gemini (via emergent-integrations):** In use for AI features. Uses Emergent LLM Key.
+- **Emergent-managed Google Auth:** In use for user authentication.
+- **BeautifulSoup4:** In use for backend web scraping.
+
+**Testing status**
+- **Testing agent used after significant changes:** NO
+- **Troubleshoot agent used after agent stuck in loop:** NO
+- **Test files created:** []
+- **Known regressions:** The Smart Writing editor was replaced by the Canvas mode, which is currently broken, representing a regression in functionality.
+
+**Credentials to test flow:**
+- None required for the current tasks. A new test user account can be registered via the app's UI.
+
+**What agent forgot to execute**
+The agent did not forget to execute any tasks. It was actively working on the user's requests when the session ended. The highest priority item, fixing the Canvas bug, was identified and is ready to be worked on.</analysis>
