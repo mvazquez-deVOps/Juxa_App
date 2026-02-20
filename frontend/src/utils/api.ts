@@ -1,4 +1,4 @@
-const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL || '';
+const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL || 'https://back-legaladvice-284685729356.us-central1.run.app';
 
 export const api = {
   async request(endpoint: string, options: RequestInit = {}, token?: string) {
@@ -10,18 +10,23 @@ export const api = {
     const response = await fetch(`${BACKEND_URL}/api${endpoint}`, { ...options, headers });
     if (!response.ok) {
       const err = await response.json().catch(() => ({ detail: 'Error' }));
-      throw new Error(err.detail || `Error ${response.status}`);
+      throw new Error(err.detail || err.message || `Error ${response.status}`);
     }
     return response.json();
   },
   auth: {
-    register: (name: string, email: string, password: string) => api.request('/auth/register', { method: 'POST', body: JSON.stringify({ name, email, password }) }),
-    login: (email: string, password: string) => api.request('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
-    googleSession: (sid: string) => api.request('/auth/google-session', { method: 'POST', body: JSON.stringify({ session_id: sid }) }),
+    // Agregamos el campo "phone" al registro
+    register: (name: string, email: string, password: string, phone: string) => 
+      api.request('/auth/register', { method: 'POST', body: JSON.stringify({ name, email, password, phone }) }),
+    login: (email: string, password: string) => 
+      api.request('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
+    googleSession: (sid: string) => 
+      api.request('/auth/google-session', { method: 'POST', body: JSON.stringify({ session_id: sid }) }),
     me: (t: string) => api.request('/auth/me', {}, t),
     logout: (t: string) => api.request('/auth/logout', { method: 'POST' }, t),
     updateProfile: (t: string, data: any) => api.request('/auth/profile', { method: 'PUT', body: JSON.stringify(data) }, t),
   },
+  // ... (se mantienen el resto de los endpoints originales)
   consultations: {
     list: (t: string) => api.request('/consultations', {}, t),
     create: (t: string, title?: string) => api.request('/consultations', { method: 'POST', body: JSON.stringify({ title: title || 'Nueva Consulta' }) }, t),
@@ -37,7 +42,6 @@ export const api = {
     semantic: (t: string, text: string, analysisType?: string) => 
       api.request('/semantic/analyze', { method: 'POST', body: JSON.stringify({ text, analysis_type: analysisType || 'full' }) }, t),
   },
-  // Canvas - Modo Escritura tipo GPT
   canvas: {
     create: (t: string, title: string, content?: string, docType?: string) =>
       api.request('/canvas/create', { method: 'POST', body: JSON.stringify({ title, content: content || '', document_type: docType || 'general' }) }, t),
@@ -48,21 +52,12 @@ export const api = {
     generate: (t: string, docType: string, prompt: string, context?: string) =>
       api.request('/canvas/generate', { method: 'POST', body: JSON.stringify({ document_type: docType, prompt, context: context || '' }) }, t),
     edit: (t: string, docId: string, selStart: number, selEnd: number, action: string, selectedText: string, context?: string) =>
-      api.request('/canvas/edit', { method: 'POST', body: JSON.stringify({ 
-        document_id: docId, 
-        selection_start: selStart, 
-        selection_end: selEnd, 
-        action, 
-        selected_text: selectedText,
-        context 
-      }) }, t),
+      api.request('/canvas/edit', { method: 'POST', body: JSON.stringify({ document_id: docId, selection_start: selStart, selection_end: selEnd, action, selected_text: selectedText, context }) }, t),
   },
-  // Búsqueda Legal (Scraping SCJN + Orden Jurídico)
   legal: {
     search: (t: string, query: string, source?: string, limit?: number) =>
       api.request('/legal/search', { method: 'POST', body: JSON.stringify({ query, source: source || 'all', limit: limit || 10 }) }, t),
   },
-  // JUXA Personalizados (antes Gems)
   juxaCustom: {
     list: (t: string) => api.request('/juxa-custom', {}, t),
     create: (t: string, data: { name: string, description: string, specialty: string, system_prompt: string, icon?: string, color?: string, is_public?: boolean }) =>
@@ -70,39 +65,30 @@ export const api = {
     chat: (t: string, juxaId: string, message: string) =>
       api.request(`/juxa-custom/${juxaId}/chat`, { method: 'POST', body: JSON.stringify({ message }) }, t),
   },
-  // Perfil y Preferencias
   profile: {
     getPreferences: (t: string) => api.request('/profile/preferences', {}, t),
     updatePreferences: (t: string, data: { specialty?: string, experience_years?: number, practice_areas?: string[], response_style?: string, preferred_sources?: string[] }) =>
       api.request('/profile/preferences', { method: 'PUT', body: JSON.stringify(data) }, t),
   },
   writing: {
-    analyze: (t: string, prompt: string) =>
-      api.request('/writing/analyze', { method: 'POST', body: JSON.stringify({ prompt }) }, t),
-    chat: (t: string, prompt: string) =>
-      api.request('/writing/chat', { method: 'POST', body: JSON.stringify({ prompt }) }, t),
-    export: (t: string, content: string, format: string) =>
-      api.request('/writing/export', { method: 'POST', body: JSON.stringify({ content, format }) }, t),
+    analyze: (t: string, prompt: string) => api.request('/writing/analyze', { method: 'POST', body: JSON.stringify({ prompt }) }, t),
+    chat: (t: string, prompt: string) => api.request('/writing/chat', { method: 'POST', body: JSON.stringify({ prompt }) }, t),
+    export: (t: string, content: string, format: string) => api.request('/writing/export', { method: 'POST', body: JSON.stringify({ content, format }) }, t),
   },
   tools: {
-    analyze: (t: string, toolId: string, prompt: string) =>
-      api.request('/tools/analyze', { method: 'POST', body: JSON.stringify({ tool_id: toolId, prompt }) }, t),
+    analyze: (t: string, toolId: string, prompt: string) => api.request('/tools/analyze', { method: 'POST', body: JSON.stringify({ tool_id: toolId, prompt }) }, t),
   },
   agents: {
     list: (t: string) => api.request('/agents', {}, t),
-    chat: (t: string, agentId: string, message: string) =>
-      api.request('/agents/chat', { method: 'POST', body: JSON.stringify({ agent_id: agentId, message }) }, t),
-    create: (t: string, data: any) =>
-      api.request('/agents/create', { method: 'POST', body: JSON.stringify(data) }, t),
+    chat: (t: string, agentId: string, message: string) => api.request('/agents/chat', { method: 'POST', body: JSON.stringify({ agent_id: agentId, message }) }, t),
+    create: (t: string, data: any) => api.request('/agents/create', { method: 'POST', body: JSON.stringify(data) }, t),
   },
   gems: {
     list: (t: string) => api.request('/gems', {}, t),
-    chat: (t: string, gemId: string, text: string) =>
-      api.request('/gems/chat', { method: 'POST', body: JSON.stringify({ gem_id: gemId, text }) }, t),
+    chat: (t: string, gemId: string, text: string) => api.request('/gems/chat', { method: 'POST', body: JSON.stringify({ gem_id: gemId, text }) }, t),
   },
   ocr: {
-    scanCedula: (t: string, imageBase64: string) =>
-      api.request('/ocr/scan-cedula', { method: 'POST', body: JSON.stringify({ image_base64: imageBase64 }) }, t),
+    scanCedula: (t: string, imageBase64: string) => api.request('/ocr/scan-cedula', { method: 'POST', body: JSON.stringify({ image_base64: imageBase64 }) }, t),
   },
   academy: {
     videos: (t: string) => api.request('/academy/videos', {}, t),
@@ -115,8 +101,7 @@ export const api = {
   },
   subscriptions: {
     plans: () => api.request('/subscriptions/plans'),
-    checkout: (t: string, planId: string, originUrl: string) =>
-      api.request('/subscriptions/checkout', { method: 'POST', body: JSON.stringify({ plan_id: planId, origin_url: originUrl }) }, t),
+    checkout: (t: string, planId: string, originUrl: string) => api.request('/subscriptions/checkout', { method: 'POST', body: JSON.stringify({ plan_id: planId, origin_url: originUrl }) }, t),
     status: (t: string, sid: string) => api.request(`/subscriptions/status/${sid}`, {}, t),
   },
   creator: {
